@@ -33,6 +33,50 @@ WELL_FORMED = """【0-20秒·钩子】
 东湖高新集团深耕园区运营三十多年。
 """
 
+SCENE_SCRIPT = """《同一双手》截短样例
+
+段落
+0–16 秒
+16–50 秒
+50–88 秒
+
+03 脚本正文
+0–16 秒 ｜ 第一幕 · 好人
+场 1 ｜ 小区 · 傍晚
+人物：陈默、张阿姨
+傍晚暖灰的光斜进老旧小区。一个穿着蓝马甲的年轻人码纸箱。
+字幕：那天他二十四岁。
+
+16–50 秒 ｜ 第二幕 · 空屋
+场 3 ｜ 家里 · 玄关 / 楼下
+人物：老周、女儿
+楼下单元台阶上，女儿站在台阶上。
+女儿：爸，你怎么坐楼下不上来？
+老周：（撑着笑，拍裤子起身）在车里坐久了，腿麻。
+字幕：妻子留下的拖鞋，三年没动过。
+—— 从这一场起，观众从未见过她的真身。
+
+50–88 秒 ｜ 第三幕 · 投喂
+场 5 ｜ 家里 · 白天
+人物：老周
+老周坐在沙发上，看手机。"小满"发来一张照片。
+老周眼神软下来，低头逐字打字："十一岁。"
+
+292–300 秒 ｜ 第九幕 · 红榜与名单
+场 22 ｜ 黑场 · 片尾字幕
+人物：无
+黑底，白字，无衬线，一个字一个字出现：
+那个帮你搬货、拍亮楼道灯的蓝马甲，
+就是屏幕后面的人。
+停一秒。再一行：
+他的名字，叫陈默。
+片尾小字：遇到"无条件的好"，先打 96110。
+
+04 表演与执行要点
+第一幕 · 好人
+温暖克制
+陈默只露热心邻居的正面。
+"""
 
 def _standard_reply() -> str:
     return json.dumps(
@@ -73,6 +117,9 @@ class PreprocessTests(unittest.TestCase):
     def test_prompt_lives_in_its_own_template(self) -> None:
         text = read_template("script_normalize.md")
         self.assertIn("【57-70秒·收尾CTA]--", text)
+        self.assertIn("分场剧本", text)
+        self.assertIn("人物：", text)
+        self.assertIn('"lines": []', text)
         self.assertEqual(load_prompt(), text.strip())
 
     def test_broken_cta_heading_stays_its_own_section(self) -> None:
@@ -214,3 +261,79 @@ class PreprocessTests(unittest.TestCase):
             sections = prepare_script(WELL_FORMED, split_with="model", chat_fn=chat)[1]
         self.assertEqual(calls["n"], 2)
         self.assertEqual([row["title"] for row in sections], ["0-20秒·钩子", "20-40秒·旁白"])
+
+    def test_scene_script_accepts_model_match_and_empty_act(self) -> None:
+        """分场靠模型按提示词匹配；代码只保证空幕不被拒。"""
+
+        def chat(messages: list) -> str:
+            self.assertIn("分场剧本", messages[0]["content"])
+            return json.dumps(
+                {
+                    "preamble": "《同一双手》截短样例",
+                    "sections": [
+                        {
+                            "title": "0–16 秒 ｜ 第一幕 · 好人",
+                            "lines": [{"speaker": "", "text": "那天他二十四岁。"}],
+                        },
+                        {
+                            "title": "16–50 秒 ｜ 第二幕 · 空屋",
+                            "lines": [
+                                {"speaker": "女儿", "text": "爸，你怎么坐楼下不上来？"},
+                                {"speaker": "老周", "text": "在车里坐久了，腿麻。"},
+                                {"speaker": "", "text": "妻子留下的拖鞋，三年没动过。"},
+                            ],
+                        },
+                        {"title": "50–88 秒 ｜ 第三幕 · 投喂", "lines": []},
+                        {
+                            "title": "292–300 秒 ｜ 第九幕 · 红榜与名单",
+                            "lines": [
+                                {
+                                    "speaker": "",
+                                    "text": "那个帮你搬货、拍亮楼道灯的蓝马甲，",
+                                },
+                                {"speaker": "", "text": "就是屏幕后面的人。"},
+                                {"speaker": "", "text": "他的名字，叫陈默。"},
+                                {
+                                    "speaker": "",
+                                    "text": '遇到"无条件的好"，先打 96110。',
+                                },
+                            ],
+                        },
+                    ],
+                },
+                ensure_ascii=False,
+            )
+
+        sections = prepare_script(SCENE_SCRIPT, split_with="model", chat_fn=chat)[1]
+        self.assertEqual(
+            [row["title"] for row in sections],
+            [
+                "0–16 秒 ｜ 第一幕 · 好人",
+                "16–50 秒 ｜ 第二幕 · 空屋",
+                "50–88 秒 ｜ 第三幕 · 投喂",
+                "292–300 秒 ｜ 第九幕 · 红榜与名单",
+            ],
+        )
+        self.assertEqual(
+            [(item["speaker"], item["text"]) for item in sections[0]["items"]],
+            [("", "那天他二十四岁。")],
+        )
+        self.assertEqual(
+            [(item["speaker"], item["text"]) for item in sections[1]["items"]],
+            [
+                ("女儿", "爸，你怎么坐楼下不上来？"),
+                ("老周", "在车里坐久了，腿麻。"),
+                ("", "妻子留下的拖鞋，三年没动过。"),
+            ],
+        )
+        self.assertEqual(sections[2]["items"], [])
+        self.assertEqual(sections[2]["mode"], "voice")
+        self.assertEqual(
+            [item["text"] for item in sections[3]["items"]],
+            [
+                "那个帮你搬货、拍亮楼道灯的蓝马甲，",
+                "就是屏幕后面的人。",
+                "他的名字，叫陈默。",
+                '遇到"无条件的好"，先打 96110。',
+            ],
+        )

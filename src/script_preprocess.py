@@ -33,15 +33,11 @@ def _strip_images(script: str) -> str:
 
 
 def _rendered_usable(script: str, sections: list[dict[str, Any]]) -> bool:
-    """模型结果至少一段、每段有句子。说话人保留原名，不再查别名表。"""
+    """模型结果至少一段。空段可以没有句子。"""
     if not sections:
         return False
     if len(sections) < 2 and looks_like_many_beats(script):
         return False
-    for section in sections:
-        items = section.get("items") or []
-        if not items:
-            return False
     return True
 
 
@@ -72,8 +68,6 @@ def _proposal(data: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
             if not text or _is_image_line(text):
                 continue
             lines.append({"speaker": _clean_speaker(str(line.get("speaker") or "")), "text": text})
-        if not lines:
-            raise ValueError("分段没有句子")
         sections.append({"title": title, "lines": lines})
     if not sections:
         raise ValueError("模型没有返回分段")
