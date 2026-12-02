@@ -10,3 +10,4 @@
 | 00002 | specs/prds/prd-00002-script-intake.md | 开场拆成先加载脚本并选段，再在下一页生成提示词。工程 accepted |
 | 00003 | specs/prds/prd-00003-segment-line-confirm.md | 分段之后两页都按原文顺序完整展示人物台词和旁白，确认无误再继续。工程 accepted |
 | 00004 | specs/prds/prd-00004-dexbuddy-chat-entitlement.md | 对话全入口改走 Dex Buddy 使用者账号，买断只卡在模型分段和生成提示词。工程 accepted |
+| 00005 | specs/prds/prd-00005-bench-open-folder.md | 查看结果标题栏增加打开本集文件夹，整夹发给同事。工程 accepted |

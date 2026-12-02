@@ -22,7 +22,7 @@ from src.studio.server import (
     queue_add,
     queue_clone,
     read_voice,
-    reveal_voice,
+    reveal,
     write_media_bytes,
 )
 from src.studio.voice_slots import (
@@ -120,7 +120,11 @@ class StudioSession:
                 code_root=self.root,
             )
         if method == "reveal":
-            return reveal_voice(self.data_root, str(payload.get("theme") or ""))
+            return reveal(
+                self.data_root,
+                str(payload.get("theme") or ""),
+                str(payload.get("target") or ""),
+            )
         if method == "readVoice":
             return read_voice(
                 self.data_root,

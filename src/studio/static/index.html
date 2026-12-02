@@ -254,8 +254,12 @@
       <div class="min-w-0 max-w-full overflow-x-clip">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <h1 class="serif text-3xl font-semibold" x-text="bench.title"></h1>
-          <button type="button" class="btn" @click="screen = 'intake'">返回</button>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="btn" @click="revealOutput">打开所在文件夹</button>
+            <button type="button" class="btn" @click="screen = 'intake'">返回</button>
+          </div>
         </div>
+        <p class="text-base-content/60 mt-2" x-show="revealMsg" x-text="revealMsg" role="status"></p>
         <div class="alert alert-error mt-4" x-show="error" role="alert"><span x-text="error"></span></div>
         <div class="alert alert-error mt-4" x-show="benchVoiceError" role="alert"><span x-text="benchVoiceError"></span></div>
 
@@ -1027,6 +1031,20 @@
         async reveal() {
           this.revealMsg = "";
           const body = { theme: this.bench.theme };
+          try {
+            await callStudio("reveal", body, () => fetch("/api/reveal", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+            }));
+            this.revealMsg = "已打开文件夹";
+          } catch (err) {
+            this.revealMsg = err && err.message ? err.message : "打不开文件夹";
+          }
+        },
+        async revealOutput() {
+          this.revealMsg = "";
+          const body = { theme: this.bench.theme, target: "output" };
           try {
             await callStudio("reveal", body, () => fetch("/api/reveal", {
               method: "POST",

@@ -18,7 +18,7 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 
 from src.feishu_doc import fetch_document
-from src.studio.bench import list_recent, load_bench, validate_theme, voice_dir, voice_mp3
+from src.studio.bench import list_recent, load_bench, output_dir, validate_theme, voice_dir, voice_mp3
 from src.studio.compile_episode import display_speaker, prepare_script
 from src.studio.jobs import JobManager, resynth_line
 from src.studio.audio_sample import SampleError, prepare_sample
@@ -151,10 +151,7 @@ def load_script(root: Path, payload: dict[str, Any]) -> str:
     raise ValueError("请上传脚本，或填写飞书文档链接")
 
 
-def reveal_voice(root: Path, theme: str) -> dict[str, Any]:
-    folder = voice_dir(root, theme)
-    if not folder.is_dir():
-        raise FileNotFoundError("还没有配音文件夹")
+def _open_folder(folder: Path) -> dict[str, Any]:
     if sys.platform == "win32":
         # 资源管理器在成功打开文件夹时也经常返回非 0，不能拿退出码判断失败。
         subprocess.run(["explorer", str(folder)], check=False)
@@ -163,6 +160,27 @@ def reveal_voice(root: Path, theme: str) -> dict[str, Any]:
     if proc.returncode != 0:
         raise RuntimeError((proc.stderr or "无法打开文件夹").strip())
     return {"ok": True, "path": str(folder)}
+
+
+def reveal_voice(root: Path, theme: str) -> dict[str, Any]:
+    folder = voice_dir(root, theme)
+    if not folder.is_dir():
+        raise FileNotFoundError("还没有配音文件夹")
+    return _open_folder(folder)
+
+
+def reveal_output(root: Path, theme: str) -> dict[str, Any]:
+    folder = output_dir(root, theme)
+    if not folder.is_dir():
+        raise FileNotFoundError("还没有这一集的文件夹")
+    return _open_folder(folder)
+
+
+def reveal(root: Path, theme: str, target: str = "") -> dict[str, Any]:
+    """target=output 开本集目录；缺省或其它值仍开配音子夹，兼容旧调用。"""
+    if target == "output":
+        return reveal_output(root, theme)
+    return reveal_voice(root, theme)
 
 
 def voiceover_zip_bytes(root: Path, theme: str) -> tuple[str, bytes]:
@@ -489,7 +507,14 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def _reveal(self) -> None:
         payload = self._read_json()
-        self._json(200, reveal_voice(self.root, str(payload.get("theme") or "")))
+        self._json(
+            200,
+            reveal(
+                self.root,
+                str(payload.get("theme") or ""),
+                str(payload.get("target") or ""),
+            ),
+        )
 
     def _send_zip(self, theme: str) -> None:
         try:

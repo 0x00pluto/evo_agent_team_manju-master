@@ -45,6 +45,8 @@ from src.studio.server import (  # noqa: E402
     load_script,
     read_voice,
     preview_payload,
+    reveal,
+    reveal_output,
     section_choices,
     serve,
 )
@@ -1215,6 +1217,31 @@ class HubWorkerTests(unittest.TestCase):
                     os.environ.pop("MANJU_DATA_ROOT", None)
                 else:
                     os.environ["MANJU_DATA_ROOT"] = old
+
+    def test_reveal_output_opens_episode_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            voice = data / "output" / "demo-ep" / "voiceover"
+            voice.mkdir(parents=True)
+            calls: list[list[str]] = []
+
+            def fake_run(args, **_kwargs):
+                calls.append(list(args))
+                return unittest.mock.Mock(returncode=0, stderr="")
+
+            with patch("src.studio.server.subprocess.run", fake_run):
+                result = reveal_output(data, "demo-ep")
+                self.assertEqual(result["path"], str(output_dir(data, "demo-ep")))
+                self.assertEqual(calls[-1][-1], str(output_dir(data, "demo-ep")))
+                reveal(data, "demo-ep", "output")
+                self.assertEqual(calls[-1][-1], str(output_dir(data, "demo-ep")))
+                reveal(data, "demo-ep")
+                self.assertEqual(calls[-1][-1], str(voice.resolve()))
+            with self.assertRaises(FileNotFoundError):
+                reveal_output(data, "missing-ep")
+        page = (REPO / "src" / "studio" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('@click="revealOutput"', page)
+        self.assertIn('target: "output"', page)
 
     def test_plugin_pack_ships_sdk_without_prompt_keys(self) -> None:
         manifest = json.loads((REPO / "plugin.manifest.json").read_text(encoding="utf-8"))
